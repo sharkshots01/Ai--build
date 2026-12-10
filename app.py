@@ -1,0 +1,154 @@
+import streamlit as st
+import pandas as pd
+import json
+from openai import OpenAI
+from pypdf import PdfReader
+
+st.set_page_config(page_title="AI 智配液 · 科研定制Demo", page_icon="🧪", layout="centered")
+
+st.title("🧪 AI 智配液 · 科研定制工作台 (Demo)")
+st.caption("1L起订 · 5日极速交付 · 同城恒温冷链 · 随附计量校准 COA 报告")
+
+with st.sidebar:
+    st.header("⚙️ 系统设置")
+    api_key = st.text_input("大模型 API Key（留空则使用免Key演示模式）", type="password")
+    base_url = st.text_input("API Base URL", value="https://deepseek.com")
+    model_name = st.text_input("模型名称", value="deepseek-chat")
+    st.divider()
+    st.info("💡 **演示提示**：无需配置 API Key 也可直接体验完整的文献配方提取、渗透压平衡与报价功能。")
+
+def calculate_osm_and_price(base_type, volume_l, minus_list, glucose_mm, hepes_mm, extra_additives):
+    base_osm = 290 if "培养基" in base_type else 285
+    base_price_per_l = 320 if "培养基" in base_type else 150
+    
+    if "培养基" in base_type:
+        osm = base_osm + (glucose_mm - 25.0) * 1.0 + hepes_mm * 1.1
+    else:
+        osm = base_osm + hepes_mm * 1.1
+        
+    nacl_adjust_g = 0.0
+    if osm < 280:
+        diff = 295 - osm
+        nacl_adjust_g = round((diff / 34.2) * volume_l, 2)
+        osm = 295.0
+        
+    unit_price = base_price_per_l + len(minus_list) * 20 + len(extra_additives) * 45
+    if "0.1μm 除颗粒超滤(NTA专用)" in minus_list:
+        unit_price += 40
+    if volume_l < 5:
+        unit_price += 120
+    elif volume_l >= 10:
+        unit_price *= 0.85
+        
+    total_price = round(unit_price * volume_l, 0)
+    return round(osm, 1), nacl_adjust_g, round(unit_price, 0), total_price
+
+tab1, tab2, tab3 = st.tabs(["🎛️ 入口A：模板微调配液", "📄 入口A：AI文献提取", "💡 入口B：AI场景推荐"])
+
+with tab1:
+    base_type = st.selectbox("1. 选择基础底液体系（支持培养基与缓冲液）", [
+        "DMEM 高糖基础培养基", "RPMI-1640 基础培养基", "HEK293 无血清维持培养基",
+        "PBS 磷酸盐缓冲液", "HBSS 平衡盐缓冲液", "HEPES 细胞分选/洗涤缓冲液"
+    ])
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        minus_options = ["去酚红", "无钙镁离子", "0.1μm 除颗粒超滤(NTA专用)", "无RNase/DNase", "缺L-精氨酸", "去血清"]
+        minus_list = st.multiselect("2. 减法选项（缺省/超纯质控）", minus_options, default=["去酚红"])
+    with col2:
+        extra_options = ["Puromycin (2μg/mL)", "IL-15 (20ng/mL)", "EDTA (2mM防结团)", "胶原酶IV+DNase I解离酶包", "BSA (1%保护剂)"]
+        extra_additives = st.multiselect("3. 加法选项（特定添加物）", extra_options)
+
+    glucose_mm = st.slider("调节葡萄糖浓度 (mM) [仅培养基生效]", 0.0, 30.0, 25.0, 0.5)
+    hepes_mm = st.slider("调节 HEPES 缓冲剂浓度 (mM)", 0.0, 50.0, 15.0, 1.0)
+    volume_l = st.number_input("订购总体积 (L) [1L起订]", min_value=1, max_value=100, value=5)
+
+    osm, nacl_g, unit_p, total_p = calculate_osm_and_price(
+        base_type, volume_l, minus_list, glucose_mm, hepes_mm, extra_additives
+    )
+
+    st.divider()
+    m1, m2, m3 = st.columns(3)
+    m1.metric("理论渗透压", f"{osm} mOsm/kg", "正常区间 (280-320)")
+    m2.metric("预估单价", f"¥ {unit_p} / L")
+    m3.metric("整单含税总价", f"¥ {total_p}")
+    
+    if nacl_g > 0:
+        st.info(f"💡 AI 理化平衡提示：检测到缺省后渗透压偏低，系统已自动补加 **{nacl_g} g** 医药级 NaCl 锁定渗透压至 295 mOsm/kg。")
+
+    if st.button("✅ 生成专属加密配方单与报价单", type="primary", use_container_width=True):
+        sku = f"CUST-2026-{volume_l}L"
+        st.success(f"已生成加密 SKU：`{sku}`，预计 5 个工作日内完成无菌灌装与 COA 质检！")
+        quote_text = f"# 科研定制配液报价单\n- **专属SKU**: {sku}\n- **基础底液**: {base_type}\n- **减法缺省**: {', '.join(minus_list) or '无'}\n- **加法添加**: {', '.join(extra_additives) or '无'}\n- **目标渗透压**: {osm} mOsm/kg\n- **订购总量**: {volume_l} L\n- **含税总价**: ¥ {total_p}\n"
+        st.download_button("📥 下载正式报价单 (.md)", data=quote_text, file_name=f"{sku}_报价单.md")
+
+with tab2:
+    st.markdown("上传顶刊文献 **PDF 文件** 或直接粘贴 **Methods 配方段落**，AI 自动结构化提取：")
+    uploaded_pdf = st.file_uploader("上传英文文献 PDF（可选）", type=["pdf"])
+    sample_text = "Cells were maintained in phenol red-free DMEM supplemented with 1.0 mM low glucose, 2 mM L-glutamine, 15 mM HEPES, 20 ng/mL recombinant human IL-15, and 2 μg/mL puromycin at pH 7.3."
+    
+    if uploaded_pdf is not None:
+        reader = PdfReader(uploaded_pdf)
+        extracted = "\n".join([page.extract_text() or "" for page in reader.pages[:3]])
+        lit_text = st.text_area("已提取 PDF 前3页文本（可裁剪保留配方段落）", value=extracted[:1500], height=150)
+    else:
+        lit_text = st.text_area("文献配方文本输入", value=sample_text, height=120)
+    
+    if st.button("🚀 AI 一键解析文献配方", use_container_width=True):
+        if not api_key:
+            st.info("当前处于【免 API Key 演示模式】，已为您模拟高精度解析结果：")
+            demo_items = [
+                {"组分名称": "Phenol Red-Free DMEM Base", "浓度": 1.0, "单位": "×", "类别": "无酚红基础液"},
+                {"组分名称": "D-Glucose (低糖定制)", "浓度": 1.0, "单位": "mM", "类别": "碳源/能量底物"},
+                {"组分名称": "L-Glutamine", "浓度": 2.0, "单位": "mM", "类别": "氨基酸"},
+                {"组分名称": "HEPES Buffer", "浓度": 15.0, "单位": "mM", "类别": "pH缓冲剂"},
+                {"组分名称": "Recombinant Human IL-15", "浓度": 20.0, "单位": "ng/mL", "类别": "黑盒浓缩因子包"},
+                {"组分名称": "Puromycin", "浓度": 2.0, "单位": "μg/mL", "类别": "筛选抗生素"}
+            ]
+            df = pd.DataFrame(demo_items)
+            st.data_editor(df, num_rows="dynamic", use_container_width=True)
+            st.success("✅ 解析完成！支持直接在上方表格双击修改数值，确认后即可提交生产。")
+        else:
+            with st.spinner("正在调用大模型解析文献配方..."):
+                try:
+                    client = OpenAI(api_key=api_key, base_url=base_url)
+                    prompt = f"从以下文献文本提取培养基或缓冲液配方，严格输出JSON数组，字段为 component, concentration, unit, category：\n{lit_text}"
+                    resp = client.chat.completions.create(
+                        model=model_name,
+                        messages=[{"role": "user", "content": prompt}],
+                        response_format={"type": "json_object"}
+                    )
+                    raw = json.loads(resp.choices[0].message.content)
+                    items = raw if isinstance(raw, list) else list(raw.values())[0]
+                    st.data_editor(pd.DataFrame(items), num_rows="dynamic", use_container_width=True)
+                except Exception as e:
+                    st.error(f"API 调用失败：{e}")
+
+with tab3:
+    domain = st.radio("选择您的研究方向：", [
+        "外泌体与工程化囊泡 (EVs)",
+        "肿瘤免疫与细胞治疗 (CAR-T / NK / TIL)",
+        "多色流式与活细胞分选 (FACS)"
+    ])
+    
+    if domain == "外泌体与工程化囊泡 (EVs)":
+        st.info("🎯 **推荐黄金套装：无外泌体低凋亡收获方案**")
+        st.markdown("""
+        * **定制培养基**：`CS-01 无外泌体超低内毒素维持培养基`（添加重组胰岛素+抗氧化剂，48h饥饿活率 >92%，零牛源外泌体污染）
+        * **配套缓冲液**：`CS-03 NTA/TFF 专用 0.1μm 除颗粒超滤 PBS`（消除纳米粒度仪背景微粒干扰）
+        * **套装体验价**：**¥ 380 / 套**（含 500mL 培养基 + 1000mL 无颗粒缓冲液，立省 ¥50）
+        """)
+    elif domain == "肿瘤免疫与细胞治疗 (CAR-T / NK / TIL)":
+        st.info("🎯 **推荐黄金套装：抗耗竭记忆表型扩增方案**")
+        st.markdown("""
+        * **定制培养基**：`CS-02 低糖/半乳糖代谢重编程无血清培养基` + `100× IL-7/IL-15/IL-21 浓缩添加包`（抑制 PD-1 终末耗竭，富集 Tscm 记忆细胞）
+        * **配套缓冲液**：`CS-05 无内毒素低电导率免疫细胞电转液`
+        * **套装体验价**：**¥ 680 / 套**
+        """)
+    else:
+        st.info("🎯 **推荐黄金套装：实体瘤高活率单细胞解离与流式分选方案**")
+        st.markdown("""
+        * **配套缓冲液 1**：`CS-04 即用型小鼠实体瘤解离消化液`（优化比例胶原酶IV+DNase I，保护 CD4/CD8/CD11c 抗原不被酶切）
+        * **配套缓冲液 2**：`无叠氮化钠含 EDTA/HEPES 活细胞分选缓冲液`（防止粘连堵喷嘴）
+        * **套装体验价**：**¥ 490 / 套**
+        """)
