@@ -1,795 +1,226 @@
-{\rtf1\ansi\ansicpg936\cocoartf2639
-\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset134 PingFangSC-Regular;\f2\fnil\fcharset0 AppleColorEmoji;
-}
-{\colortbl;\red255\green255\blue255;}
-{\*\expandedcolortbl;;}
-\paperw11900\paperh16840\margl1440\margr1440\vieww13440\viewh7800\viewkind0
-\pard\tx566\tx1133\tx1700\tx2267\tx2834\tx3401\tx3968\tx4535\tx5102\tx5669\tx6236\tx6803\pardirnatural\partightenfactor0
+import streamlit as st
+import pandas as pd
+import json
+from openai import OpenAI
+from pypdf import PdfReader
 
-\f0\fs24 \cf0 import streamlit as st\
-import pandas as pd\
-import json\
-from openai import OpenAI\
-from pypdf import PdfReader\
-\
-st.set_page_config(page_title="AI 
-\f1 \'d6\'c7\'c5\'e4\'d2\'ba
-\f0  \'b7 
-\f1 \'bf\'c6\'d1\'d0\'b6\'a8\'d6\'c6\'b9\'a4\'d7\'f7\'cc\'a8
-\f0 ", page_icon="
-\f2 \uc0\u55358 \u56810 
-\f0 ", layout="centered")\
-\
-st.title("
-\f2 \uc0\u55358 \u56810 
-\f0  AI 
-\f1 \'d6\'c7\'c5\'e4\'d2\'ba
-\f0  \'b7 
-\f1 \'c8\'ab\'c9\'fa\'c3\'fc\'d6\'dc\'c6\'da\'bf\'c6\'d1\'d0\'b9\'a4\'d7\'f7\'cc\'a8
-\f0 ")\
-st.caption("AI 
-\f1 \'c5\'e4\'b7\'bd\'c9\'e8\'bc\'c6
-\f0  \'b7 1L
-\f1 \'c6\'f0\'b6\'a9
-\f0 5
-\f1 \'c8\'d5\'bd\'bb\'b8\'b6
-\f0  \'b7 
-\f1 \'b9\'fd\'b3\'cc\'b6\'af\'cc\'ac\'c1\'f7\'bc\'d3\'bc\'e0\'bf\'d8
-\f0  \'b7 
-\f1 \'d6\'d5\'b5\'e3\'b1\'ed\'d0\'cd\'c6\'c0\'b9\'c0\'b1\'d5\'bb\'b7
-\f0 ")\
-\
-with st.sidebar:\
-    st.header("
-\f2 \uc0\u9881 \u65039 
-\f0  
-\f1 \'cf\'b5\'cd\'b3\'c9\'e8\'d6\'c3
-\f0 ")\
-    api_key = st.text_input("
-\f1 \'b4\'f3\'c4\'a3\'d0\'cd
-\f0  API Key
-\f1 \'a3\'a8\'c1\'f4\'bf\'d5\'d4\'f2\'ca\'b9\'d3\'c3\'c3\'e2
-\f0 Key
-\f1 \'d1\'dd\'ca\'be\'c4\'a3\'ca\'bd\'a3\'a9
-\f0 ", type="password")\
-    base_url = st.text_input("API Base URL", value="https://deepseek.com")\
-    model_name = st.text_input("
-\f1 \'c4\'a3\'d0\'cd\'c3\'fb\'b3\'c6
-\f0 ", value="deepseek-chat")\
-    st.divider()\
-    st.info("
-\f2 \uc0\u55357 \u56481 
-\f0  **
-\f1 \'d1\'dd\'ca\'be\'cc\'e1\'ca\'be
-\f0 **
-\f1 \'a3\'ba\'ce\'de\'d0\'e8\'c5\'e4\'d6\'c3
-\f0  API Key 
-\f1 \'d2\'b2\'bf\'c9\'cd\'ea\'d5\'fb\'cc\'e5\'d1\'e9\'cb\'c4\'b4\'f3\'c4\'a3\'bf\'e9\'a3\'a8\'c4\'a3\'b0\'e5\'c5\'e4\'d2\'ba\'a1\'a2\'ce\'c4\'cf\'d7\'cc\'e1\'c8\'a1\'a1\'a2\'b3\'a1\'be\'b0\'cf\'f2\'b5\'bc\'a1\'a2\'b9\'fd\'b3\'cc\'bc\'e0\'bf\'d8\'d3\'eb\'bd\'e1\'b9\'fb\'c6\'c0\'b9\'c0\'a3\'a9\'a1\'a3
-\f0 ")\
-\
-def calculate_osm_and_price(base_type, volume_l, minus_list, glucose_mm, hepes_mm, extra_additives):\
-    base_osm = 290 if "
-\f1 \'c5\'e0\'d1\'f8\'bb\'f9
-\f0 " in base_type else 285\
-    base_price_per_l = 320 if "
-\f1 \'c5\'e0\'d1\'f8\'bb\'f9
-\f0 " in base_type else 150\
-    \
-    if "
-\f1 \'c5\'e0\'d1\'f8\'bb\'f9
-\f0 " in base_type:\
-        osm = base_osm + (glucose_mm - 25.0) * 1.0 + hepes_mm * 1.1\
-    else:\
-        osm = base_osm + hepes_mm * 1.1\
-        \
-    nacl_adjust_g = 0.0\
-    if osm < 280:\
-        diff = 295 - osm\
-        nacl_adjust_g = round((diff / 34.2) * volume_l, 2)\
-        osm = 295.0\
-        \
-    unit_price = base_price_per_l + len(minus_list) * 20 + len(extra_additives) * 45\
-    if "0.1\uc0\u956 m 
-\f1 \'b3\'fd\'bf\'c5\'c1\'a3\'b3\'ac\'c2\'cb
-\f0 (NTA
-\f1 \'d7\'a8\'d3\'c3
-\f0 )" in minus_list:\
-        unit_price += 40\
-    if volume_l < 5:\
-        unit_price += 120\
-    elif volume_l >= 10:\
-        unit_price *= 0.85\
-        \
-    total_price = round(unit_price * volume_l, 0)\
-    return round(osm, 1), nacl_adjust_g, round(unit_price, 0), total_price\
-\
-# 
-\f1 \'b6\'a5\'b2\'bf\'cb\'c4\'b4\'f3\'b9\'a6\'c4\'dc\'b5\'bc\'ba\'bd
-\f0 \
-tab1, tab2, tab3, tab4 = st.tabs([\
-    "
-\f2 \uc0\u55356 \u57243 \u65039 
-\f0  
-\f1 \'c4\'a3\'b0\'e5\'ce\'a2\'b5\'f7\'c5\'e4\'d2\'ba
-\f0 ", \
-    "
-\f2 \uc0\u55357 \u56516 
-\f0  AI
-\f1 \'ce\'c4\'cf\'d7\'cc\'e1\'c8\'a1
-\f0 ", \
-    "
-\f2 \uc0\u55357 \u56481 
-\f0  AI
-\f1 \'b3\'a1\'be\'b0\'cd\'c6\'bc\'f6
-\f0 ", \
-    "
-\f2 \uc0\u55357 \u56522 
-\f0  
-\f1 \'b9\'fd\'b3\'cc\'bc\'e0\'bf\'d8\'d3\'eb\'bd\'e1\'b9\'fb\'c6\'c0\'b9\'c0
-\f0 "\
-])\
-\
-# ================= TAB 1: 
-\f1 \'c4\'a3\'b0\'e5\'ce\'a2\'b5\'f7\'c5\'e4\'d2\'ba
-\f0  =================\
-with tab1:\
-    base_type = st.selectbox("1. 
-\f1 \'d1\'a1\'d4\'f1\'bb\'f9\'b4\'a1\'b5\'d7\'d2\'ba\'cc\'e5\'cf\'b5\'a3\'a8\'d6\'a7\'b3\'d6\'c5\'e0\'d1\'f8\'bb\'f9\'d3\'eb\'bb\'ba\'b3\'e5\'d2\'ba\'a3\'a9
-\f0 ", [\
-        "DMEM 
-\f1 \'b8\'df\'cc\'c7\'bb\'f9\'b4\'a1\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 ", "RPMI-1640 
-\f1 \'bb\'f9\'b4\'a1\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 ", "HEK293 
-\f1 \'ce\'de\'d1\'aa\'c7\'e5\'ce\'ac\'b3\'d6\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 ",\
-        "PBS 
-\f1 \'c1\'d7\'cb\'e1\'d1\'ce\'bb\'ba\'b3\'e5\'d2\'ba
-\f0 ", "HBSS 
-\f1 \'c6\'bd\'ba\'e2\'d1\'ce\'bb\'ba\'b3\'e5\'d2\'ba
-\f0 ", "HEPES 
-\f1 \'cf\'b8\'b0\'fb\'b7\'d6\'d1\'a1
-\f0 /
-\f1 \'cf\'b4\'b5\'d3\'bb\'ba\'b3\'e5\'d2\'ba
-\f0 "\
-    ])\
-    \
-    col1, col2 = st.columns(2)\
-    with col1:\
-        minus_options = ["
-\f1 \'c8\'a5\'b7\'d3\'ba\'ec
-\f0 ", "
-\f1 \'ce\'de\'b8\'c6\'c3\'be\'c0\'eb\'d7\'d3
-\f0 ", "0.1\uc0\u956 m 
-\f1 \'b3\'fd\'bf\'c5\'c1\'a3\'b3\'ac\'c2\'cb
-\f0 (NTA
-\f1 \'d7\'a8\'d3\'c3
-\f0 )", "
-\f1 \'ce\'de
-\f0 RNase/DNase", "
-\f1 \'c8\'b1
-\f0 L-
-\f1 \'be\'ab\'b0\'b1\'cb\'e1
-\f0 ", "
-\f1 \'c8\'a5\'d1\'aa\'c7\'e5
-\f0 "]\
-        minus_list = st.multiselect("2. 
-\f1 \'bc\'f5\'b7\'a8\'d1\'a1\'cf\'ee\'a3\'a8\'c8\'b1\'ca\'a1
-\f0 /
-\f1 \'b3\'ac\'b4\'bf\'d6\'ca\'bf\'d8\'a3\'a9
-\f0 ", minus_options, default=["
-\f1 \'c8\'a5\'b7\'d3\'ba\'ec
-\f0 "])\
-    with col2:\
-        extra_options = ["Puromycin (2\uc0\u956 g/mL)", "IL-15 (20ng/mL)", "EDTA (2mM
-\f1 \'b7\'c0\'bd\'e1\'cd\'c5
-\f0 )", "
-\f1 \'bd\'ba\'d4\'ad\'c3\'b8
-\f0 IV+DNase I
-\f1 \'bd\'e2\'c0\'eb\'c3\'b8\'b0\'fc
-\f0 ", "BSA (1%
-\f1 \'b1\'a3\'bb\'a4\'bc\'c1
-\f0 )"]\
-        extra_additives = st.multiselect("3. 
-\f1 \'bc\'d3\'b7\'a8\'d1\'a1\'cf\'ee\'a3\'a8\'cc\'d8\'b6\'a8\'cc\'ed\'bc\'d3\'ce\'ef\'a3\'a9
-\f0 ", extra_options)\
-\
-    glucose_mm = st.slider("
-\f1 \'b5\'f7\'bd\'da\'c6\'cf\'cc\'d1\'cc\'c7\'c5\'a8\'b6\'c8
-\f0  (mM) [
-\f1 \'bd\'f6\'c5\'e0\'d1\'f8\'bb\'f9\'c9\'fa\'d0\'a7
-\f0 ]", 0.0, 30.0, 25.0, 0.5)\
-    hepes_mm = st.slider("
-\f1 \'b5\'f7\'bd\'da
-\f0  HEPES 
-\f1 \'bb\'ba\'b3\'e5\'bc\'c1\'c5\'a8\'b6\'c8
-\f0  (mM)", 0.0, 50.0, 15.0, 1.0)\
-    volume_l = st.number_input("
-\f1 \'b6\'a9\'b9\'ba\'d7\'dc\'cc\'e5\'bb\'fd
-\f0  (L) [1L
-\f1 \'c6\'f0\'b6\'a9
-\f0 ]", min_value=1, max_value=100, value=5)\
-\
-    osm, nacl_g, unit_p, total_p = calculate_osm_and_price(\
-        base_type, volume_l, minus_list, glucose_mm, hepes_mm, extra_additives\
-    )\
-\
-    st.divider()\
-    m1, m2, m3 = st.columns(3)\
-    m1.metric("
-\f1 \'c0\'ed\'c2\'db\'c9\'f8\'cd\'b8\'d1\'b9
-\f0 ", f"\{osm\} mOsm/kg", "
-\f1 \'d5\'fd\'b3\'a3\'c7\'f8\'bc\'e4
-\f0  (280-320)")\
-    m2.metric("
-\f1 \'d4\'a4\'b9\'c0\'b5\'a5\'bc\'db
-\f0 ", f"\'a5 \{unit_p\} / L")\
-    m3.metric("
-\f1 \'d5\'fb\'b5\'a5\'ba\'ac\'cb\'b0\'d7\'dc\'bc\'db
-\f0 ", f"\'a5 \{total_p\}")\
-    \
-    if nacl_g > 0:\
-        st.info(f"
-\f2 \uc0\u55357 \u56481 
-\f0  AI 
-\f1 \'c0\'ed\'bb\'af\'c6\'bd\'ba\'e2\'cc\'e1\'ca\'be\'a3\'ba\'bc\'ec\'b2\'e2\'b5\'bd\'c8\'b1\'ca\'a1\'ba\'f3\'c9\'f8\'cd\'b8\'d1\'b9\'c6\'ab\'b5\'cd\'a3\'ac\'cf\'b5\'cd\'b3\'d2\'d1\'d7\'d4\'b6\'af\'b2\'b9\'bc\'d3
-\f0  **\{nacl_g\} g** 
-\f1 \'d2\'bd\'d2\'a9\'bc\'b6
-\f0  NaCl 
-\f1 \'cb\'f8\'b6\'a8\'c9\'f8\'cd\'b8\'d1\'b9\'d6\'c1
-\f0  295 mOsm/kg
-\f1 \'a1\'a3
-\f0 ")\
-\
-    if st.button("
-\f2 \uc0\u9989 
-\f0  
-\f1 \'c9\'fa\'b3\'c9\'d7\'a8\'ca\'f4\'bc\'d3\'c3\'dc\'c5\'e4\'b7\'bd\'b5\'a5\'d3\'eb\'b1\'a8\'bc\'db\'b5\'a5
-\f0 ", type="primary", use_container_width=True):\
-        sku = f"CUST-2026-\{volume_l\}L"\
-        st.success(f"
-\f1 \'d2\'d1\'c9\'fa\'b3\'c9\'bc\'d3\'c3\'dc
-\f0  SKU
-\f1 \'a3\'ba
-\f0 `\{sku\}`
-\f1 \'a3\'ac\'d4\'a4\'bc\'c6
-\f0  5 
-\f1 \'b8\'f6\'b9\'a4\'d7\'f7\'c8\'d5\'c4\'da\'cd\'ea\'b3\'c9\'ce\'de\'be\'fa\'b9\'e0\'d7\'b0\'d3\'eb
-\f0  COA 
-\f1 \'d6\'ca\'bc\'ec\'a3\'a1
-\f0 ")\
-        quote_text = f"# 
-\f1 \'bf\'c6\'d1\'d0\'b6\'a8\'d6\'c6\'c5\'e4\'d2\'ba\'b1\'a8\'bc\'db\'b5\'a5
-\f0 \\n- **
-\f1 \'d7\'a8\'ca\'f4
-\f0 SKU**: \{sku\}\\n- **
-\f1 \'bb\'f9\'b4\'a1\'b5\'d7\'d2\'ba
-\f0 **: \{base_type\}\\n- **
-\f1 \'bc\'f5\'b7\'a8\'c8\'b1\'ca\'a1
-\f0 **: \{', '.join(minus_list) or '
-\f1 \'ce\'de
-\f0 '\}\\n- **
-\f1 \'bc\'d3\'b7\'a8\'cc\'ed\'bc\'d3
-\f0 **: \{', '.join(extra_additives) or '
-\f1 \'ce\'de
-\f0 '\}\\n- **
-\f1 \'c4\'bf\'b1\'ea\'c9\'f8\'cd\'b8\'d1\'b9
-\f0 **: \{osm\} mOsm/kg\\n- **
-\f1 \'b6\'a9\'b9\'ba\'d7\'dc\'c1\'bf
-\f0 **: \{volume_l\} L\\n- **
-\f1 \'ba\'ac\'cb\'b0\'d7\'dc\'bc\'db
-\f0 **: \'a5 \{total_p\}\\n"\
-        st.download_button("
-\f2 \uc0\u55357 \u56549 
-\f0  
-\f1 \'cf\'c2\'d4\'d8\'d5\'fd\'ca\'bd\'b1\'a8\'bc\'db\'b5\'a5
-\f0  (.md)", data=quote_text, file_name=f"\{sku\}_
-\f1 \'b1\'a8\'bc\'db\'b5\'a5
-\f0 .md")\
-\
-# ================= TAB 2: AI 
-\f1 \'ce\'c4\'cf\'d7\'cc\'e1\'c8\'a1
-\f0  =================\
-with tab2:\
-    st.markdown("
-\f1 \'c9\'cf\'b4\'ab\'b6\'a5\'bf\'af\'ce\'c4\'cf\'d7
-\f0  **PDF 
-\f1 \'ce\'c4\'bc\'fe
-\f0 ** 
-\f1 \'bb\'f2\'d6\'b1\'bd\'d3\'d5\'b3\'cc\'f9
-\f0  **Methods 
-\f1 \'c5\'e4\'b7\'bd\'b6\'ce\'c2\'e4
-\f0 **
-\f1 \'a3\'ac
-\f0 AI 
-\f1 \'d7\'d4\'b6\'af\'bd\'e1\'b9\'b9\'bb\'af\'cc\'e1\'c8\'a1\'a3\'ba
-\f0 ")\
-    uploaded_pdf = st.file_uploader("
-\f1 \'c9\'cf\'b4\'ab\'d3\'a2\'ce\'c4\'ce\'c4\'cf\'d7
-\f0  PDF
-\f1 \'a3\'a8\'bf\'c9\'d1\'a1\'a3\'a9
-\f0 ", type=["pdf"])\
-    sample_text = "Cells were maintained in phenol red-free DMEM supplemented with 1.0 mM low glucose, 2 mM L-glutamine, 15 mM HEPES, 20 ng/mL recombinant human IL-15, and 2 \uc0\u956 g/mL puromycin at pH 7.3."\
-    \
-    if uploaded_pdf is not None:\
-        reader = PdfReader(uploaded_pdf)\
-        extracted = "\\n".join([page.extract_text() or "" for page in reader.pages[:3]])\
-        lit_text = st.text_area("
-\f1 \'d2\'d1\'cc\'e1\'c8\'a1
-\f0  PDF 
-\f1 \'c7\'b0
-\f0 3
-\f1 \'d2\'b3\'ce\'c4\'b1\'be\'a3\'a8\'bf\'c9\'b2\'c3\'bc\'f4\'b1\'a3\'c1\'f4\'c5\'e4\'b7\'bd\'b6\'ce\'c2\'e4\'a3\'a9
-\f0 ", value=extracted[:1500], height=150)\
-    else:\
-        lit_text = st.text_area("
-\f1 \'ce\'c4\'cf\'d7\'c5\'e4\'b7\'bd\'ce\'c4\'b1\'be\'ca\'e4\'c8\'eb
-\f0 ", value=sample_text, height=120)\
-    \
-    if st.button("
-\f2 \uc0\u55357 \u56960 
-\f0  AI 
-\f1 \'d2\'bb\'bc\'fc\'bd\'e2\'ce\'f6\'ce\'c4\'cf\'d7\'c5\'e4\'b7\'bd
-\f0 ", use_container_width=True):\
-        if not api_key:\
-            st.info("
-\f1 \'b5\'b1\'c7\'b0\'b4\'a6\'d3\'da\'a1\'be\'c3\'e2
-\f0  API Key 
-\f1 \'d1\'dd\'ca\'be\'c4\'a3\'ca\'bd\'a1\'bf\'a3\'ac\'d2\'d1\'ce\'aa\'c4\'fa\'c4\'a3\'c4\'e2\'b8\'df\'be\'ab\'b6\'c8\'bd\'e2\'ce\'f6\'bd\'e1\'b9\'fb\'a3\'ba
-\f0 ")\
-            demo_items = [\
-                \{"
-\f1 \'d7\'e9\'b7\'d6\'c3\'fb\'b3\'c6
-\f0 ": "Phenol Red-Free DMEM Base", "
-\f1 \'c5\'a8\'b6\'c8
-\f0 ": 1.0, "
-\f1 \'b5\'a5\'ce\'bb
-\f0 ": "\'d7", "
-\f1 \'c0\'e0\'b1\'f0
-\f0 ": "
-\f1 \'ce\'de\'b7\'d3\'ba\'ec\'bb\'f9\'b4\'a1\'d2\'ba
-\f0 "\},\
-                \{"
-\f1 \'d7\'e9\'b7\'d6\'c3\'fb\'b3\'c6
-\f0 ": "D-Glucose (
-\f1 \'b5\'cd\'cc\'c7\'b6\'a8\'d6\'c6
-\f0 )", "
-\f1 \'c5\'a8\'b6\'c8
-\f0 ": 1.0, "
-\f1 \'b5\'a5\'ce\'bb
-\f0 ": "mM", "
-\f1 \'c0\'e0\'b1\'f0
-\f0 ": "
-\f1 \'cc\'bc\'d4\'b4
-\f0 /
-\f1 \'c4\'dc\'c1\'bf\'b5\'d7\'ce\'ef
-\f0 "\},\
-                \{"
-\f1 \'d7\'e9\'b7\'d6\'c3\'fb\'b3\'c6
-\f0 ": "L-Glutamine", "
-\f1 \'c5\'a8\'b6\'c8
-\f0 ": 2.0, "
-\f1 \'b5\'a5\'ce\'bb
-\f0 ": "mM", "
-\f1 \'c0\'e0\'b1\'f0
-\f0 ": "
-\f1 \'b0\'b1\'bb\'f9\'cb\'e1
-\f0 "\},\
-                \{"
-\f1 \'d7\'e9\'b7\'d6\'c3\'fb\'b3\'c6
-\f0 ": "HEPES Buffer", "
-\f1 \'c5\'a8\'b6\'c8
-\f0 ": 15.0, "
-\f1 \'b5\'a5\'ce\'bb
-\f0 ": "mM", "
-\f1 \'c0\'e0\'b1\'f0
-\f0 ": "pH
-\f1 \'bb\'ba\'b3\'e5\'bc\'c1
-\f0 "\},\
-                \{"
-\f1 \'d7\'e9\'b7\'d6\'c3\'fb\'b3\'c6
-\f0 ": "Recombinant Human IL-15", "
-\f1 \'c5\'a8\'b6\'c8
-\f0 ": 20.0, "
-\f1 \'b5\'a5\'ce\'bb
-\f0 ": "ng/mL", "
-\f1 \'c0\'e0\'b1\'f0
-\f0 ": "
-\f1 \'ba\'da\'ba\'d0\'c5\'a8\'cb\'f5\'d2\'f2\'d7\'d3\'b0\'fc
-\f0 "\},\
-                \{"
-\f1 \'d7\'e9\'b7\'d6\'c3\'fb\'b3\'c6
-\f0 ": "Puromycin", "
-\f1 \'c5\'a8\'b6\'c8
-\f0 ": 2.0, "
-\f1 \'b5\'a5\'ce\'bb
-\f0 ": "\uc0\u956 g/mL", "
-\f1 \'c0\'e0\'b1\'f0
-\f0 ": "
-\f1 \'c9\'b8\'d1\'a1\'bf\'b9\'c9\'fa\'cb\'d8
-\f0 "\}\
-            ]\
-            st.data_editor(pd.DataFrame(demo_items), num_rows="dynamic", use_container_width=True)\
-            st.success("
-\f2 \uc0\u9989 
-\f0  
-\f1 \'bd\'e2\'ce\'f6\'cd\'ea\'b3\'c9\'a3\'a1\'d6\'a7\'b3\'d6\'d6\'b1\'bd\'d3\'d4\'da\'c9\'cf\'b7\'bd\'b1\'ed\'b8\'f1\'cb\'ab\'bb\'f7\'d0\'de\'b8\'c4\'ca\'fd\'d6\'b5\'a3\'ac\'c8\'b7\'c8\'cf\'ba\'f3\'bc\'b4\'bf\'c9\'cc\'e1\'bd\'bb\'c9\'fa\'b2\'fa\'a1\'a3
-\f0 ")\
-        else:\
-            with st.spinner("
-\f1 \'d5\'fd\'d4\'da\'b5\'f7\'d3\'c3\'b4\'f3\'c4\'a3\'d0\'cd\'bd\'e2\'ce\'f6\'ce\'c4\'cf\'d7\'c5\'e4\'b7\'bd
-\f0 ..."):\
-                try:\
-                    client = OpenAI(api_key=api_key, base_url=base_url)\
-                    prompt = f"
-\f1 \'b4\'d3\'d2\'d4\'cf\'c2\'ce\'c4\'cf\'d7\'ce\'c4\'b1\'be\'cc\'e1\'c8\'a1\'c5\'e0\'d1\'f8\'bb\'f9\'bb\'f2\'bb\'ba\'b3\'e5\'d2\'ba\'c5\'e4\'b7\'bd\'a3\'ac\'d1\'cf\'b8\'f1\'ca\'e4\'b3\'f6
-\f0 JSON
-\f1 \'ca\'fd\'d7\'e9\'a3\'ac\'d7\'d6\'b6\'ce\'ce\'aa
-\f0  component, concentration, unit, category
-\f1 \'a3\'ba
-\f0 \\n\{lit_text\}"\
-                    resp = client.chat.completions.create(\
-                        model=model_name,\
-                        messages=[\{"role": "user", "content": prompt\}],\
-                        response_format=\{"type": "json_object"\}\
-                    )\
-                    raw = json.loads(resp.choices[0].message.content)\
-                    items = raw if isinstance(raw, list) else list(raw.values())[0]\
-                    st.data_editor(pd.DataFrame(items), num_rows="dynamic", use_container_width=True)\
-                except Exception as e:\
-                    st.error(f"API 
-\f1 \'b5\'f7\'d3\'c3\'ca\'a7\'b0\'dc\'a3\'ba
-\f0 \{e\}")\
-\
-# ================= TAB 3: AI 
-\f1 \'b3\'a1\'be\'b0\'cd\'c6\'bc\'f6
-\f0  =================\
-with tab3:\
-    domain = st.radio("
-\f1 \'d1\'a1\'d4\'f1\'c4\'fa\'b5\'c4\'d1\'d0\'be\'bf\'b7\'bd\'cf\'f2\'a3\'ba
-\f0 ", [\
-        "
-\f1 \'cd\'e2\'c3\'da\'cc\'e5\'d3\'eb\'b9\'a4\'b3\'cc\'bb\'af\'c4\'d2\'c5\'dd
-\f0  (EVs)",\
-        "
-\f1 \'d6\'d7\'c1\'f6\'c3\'e2\'d2\'df\'d3\'eb\'cf\'b8\'b0\'fb\'d6\'ce\'c1\'c6
-\f0  (CAR-T / NK / TIL)",\
-        "
-\f1 \'b6\'e0\'c9\'ab\'c1\'f7\'ca\'bd\'d3\'eb\'bb\'ee\'cf\'b8\'b0\'fb\'b7\'d6\'d1\'a1
-\f0  (FACS)"\
-    ])\
-    \
-    if domain == "
-\f1 \'cd\'e2\'c3\'da\'cc\'e5\'d3\'eb\'b9\'a4\'b3\'cc\'bb\'af\'c4\'d2\'c5\'dd
-\f0  (EVs)":\
-        st.info("
-\f2 \uc0\u55356 \u57263 
-\f0  **
-\f1 \'cd\'c6\'bc\'f6\'bb\'c6\'bd\'f0\'cc\'d7\'d7\'b0\'a3\'ba\'ce\'de\'cd\'e2\'c3\'da\'cc\'e5\'b5\'cd\'b5\'f2\'cd\'f6\'ca\'d5\'bb\'f1\'b7\'bd\'b0\'b8
-\f0 **")\
-        st.markdown("""\
-        * **
-\f1 \'b6\'a8\'d6\'c6\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 **
-\f1 \'a3\'ba
-\f0 `CS-01 
-\f1 \'ce\'de\'cd\'e2\'c3\'da\'cc\'e5\'b3\'ac\'b5\'cd\'c4\'da\'b6\'be\'cb\'d8\'ce\'ac\'b3\'d6\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 `
-\f1 \'a3\'a8\'cc\'ed\'bc\'d3\'d6\'d8\'d7\'e9\'d2\'c8\'b5\'ba\'cb\'d8
-\f0 +
-\f1 \'bf\'b9\'d1\'f5\'bb\'af\'bc\'c1\'a3\'ac
-\f0 48h
-\f1 \'bc\'a2\'b6\'f6\'bb\'ee\'c2\'ca
-\f0  >92%
-\f1 \'a3\'ac\'c1\'e3\'c5\'a3\'d4\'b4\'cd\'e2\'c3\'da\'cc\'e5\'ce\'db\'c8\'be\'a3\'a9
-\f0 \
-        * **
-\f1 \'c5\'e4\'cc\'d7\'bb\'ba\'b3\'e5\'d2\'ba
-\f0 **
-\f1 \'a3\'ba
-\f0 `CS-03 NTA/TFF 
-\f1 \'d7\'a8\'d3\'c3
-\f0  0.1\uc0\u956 m 
-\f1 \'b3\'fd\'bf\'c5\'c1\'a3\'b3\'ac\'c2\'cb
-\f0  PBS`
-\f1 \'a3\'a8\'cf\'fb\'b3\'fd\'c4\'c9\'c3\'d7\'c1\'a3\'b6\'c8\'d2\'c7\'b1\'b3\'be\'b0\'ce\'a2\'c1\'a3\'b8\'c9\'c8\'c5\'a3\'a9
-\f0 \
-        * **
-\f1 \'cc\'d7\'d7\'b0\'cc\'e5\'d1\'e9\'bc\'db
-\f0 **
-\f1 \'a3\'ba
-\f0 **\'a5 380 / 
-\f1 \'cc\'d7
-\f0 **
-\f1 \'a3\'a8\'ba\'ac
-\f0  500mL 
-\f1 \'c5\'e0\'d1\'f8\'bb\'f9
-\f0  + 1000mL 
-\f1 \'ce\'de\'bf\'c5\'c1\'a3\'bb\'ba\'b3\'e5\'d2\'ba\'a3\'ac\'c1\'a2\'ca\'a1
-\f0  \'a550
-\f1 \'a3\'a9
-\f0 \
-        """)\
-    elif domain == "
-\f1 \'d6\'d7\'c1\'f6\'c3\'e2\'d2\'df\'d3\'eb\'cf\'b8\'b0\'fb\'d6\'ce\'c1\'c6
-\f0  (CAR-T / NK / TIL)":\
-        st.info("
-\f2 \uc0\u55356 \u57263 
-\f0  **
-\f1 \'cd\'c6\'bc\'f6\'bb\'c6\'bd\'f0\'cc\'d7\'d7\'b0\'a3\'ba\'bf\'b9\'ba\'c4\'bd\'df\'bc\'c7\'d2\'e4\'b1\'ed\'d0\'cd\'c0\'a9\'d4\'f6\'b7\'bd\'b0\'b8
-\f0 **")\
-        st.markdown("""\
-        * **
-\f1 \'b6\'a8\'d6\'c6\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 **
-\f1 \'a3\'ba
-\f0 `CS-02 
-\f1 \'b5\'cd\'cc\'c7
-\f0 /
-\f1 \'b0\'eb\'c8\'e9\'cc\'c7\'b4\'fa\'d0\'bb\'d6\'d8\'b1\'e0\'b3\'cc\'ce\'de\'d1\'aa\'c7\'e5\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 ` + `100\'d7 IL-7/IL-15/IL-21 
-\f1 \'c5\'a8\'cb\'f5\'cc\'ed\'bc\'d3\'b0\'fc
-\f0 `
-\f1 \'a3\'a8\'d2\'d6\'d6\'c6
-\f0  PD-1 
-\f1 \'d6\'d5\'c4\'a9\'ba\'c4\'bd\'df\'a3\'ac\'b8\'bb\'bc\'af
-\f0  Tscm 
-\f1 \'bc\'c7\'d2\'e4\'cf\'b8\'b0\'fb\'a3\'a9
-\f0 \
-        * **
-\f1 \'c5\'e4\'cc\'d7\'bb\'ba\'b3\'e5\'d2\'ba
-\f0 **
-\f1 \'a3\'ba
-\f0 `CS-05 
-\f1 \'ce\'de\'c4\'da\'b6\'be\'cb\'d8\'b5\'cd\'b5\'e7\'b5\'bc\'c2\'ca\'c3\'e2\'d2\'df\'cf\'b8\'b0\'fb\'b5\'e7\'d7\'aa\'d2\'ba
-\f0 `\
-        * **
-\f1 \'cc\'d7\'d7\'b0\'cc\'e5\'d1\'e9\'bc\'db
-\f0 **
-\f1 \'a3\'ba
-\f0 **\'a5 680 / 
-\f1 \'cc\'d7
-\f0 **\
-        """)\
-    else:\
-        st.info("
-\f2 \uc0\u55356 \u57263 
-\f0  **
-\f1 \'cd\'c6\'bc\'f6\'bb\'c6\'bd\'f0\'cc\'d7\'d7\'b0\'a3\'ba\'ca\'b5\'cc\'e5\'c1\'f6\'b8\'df\'bb\'ee\'c2\'ca\'b5\'a5\'cf\'b8\'b0\'fb\'bd\'e2\'c0\'eb\'d3\'eb\'c1\'f7\'ca\'bd\'b7\'d6\'d1\'a1\'b7\'bd\'b0\'b8
-\f0 **")\
-        st.markdown("""\
-        * **
-\f1 \'c5\'e4\'cc\'d7\'bb\'ba\'b3\'e5\'d2\'ba
-\f0  1**
-\f1 \'a3\'ba
-\f0 `CS-04 
-\f1 \'bc\'b4\'d3\'c3\'d0\'cd\'d0\'a1\'ca\'f3\'ca\'b5\'cc\'e5\'c1\'f6\'bd\'e2\'c0\'eb\'cf\'fb\'bb\'af\'d2\'ba
-\f0 `
-\f1 \'a3\'a8\'d3\'c5\'bb\'af\'b1\'c8\'c0\'fd\'bd\'ba\'d4\'ad\'c3\'b8
-\f0 IV+DNase I
-\f1 \'a3\'ac\'b1\'a3\'bb\'a4
-\f0  CD4/CD8/CD11c 
-\f1 \'bf\'b9\'d4\'ad\'b2\'bb\'b1\'bb\'c3\'b8\'c7\'d0\'a3\'a9
-\f0 \
-        * **
-\f1 \'c5\'e4\'cc\'d7\'bb\'ba\'b3\'e5\'d2\'ba
-\f0  2**
-\f1 \'a3\'ba
-\f0 `
-\f1 \'ce\'de\'b5\'fe\'b5\'aa\'bb\'af\'c4\'c6\'ba\'ac
-\f0  EDTA/HEPES 
-\f1 \'bb\'ee\'cf\'b8\'b0\'fb\'b7\'d6\'d1\'a1\'bb\'ba\'b3\'e5\'d2\'ba
-\f0 `
-\f1 \'a3\'a8\'b7\'c0\'d6\'b9\'d5\'b3\'c1\'ac\'b6\'c2\'c5\'e7\'d7\'ec\'a3\'a9
-\f0 \
-        * **
-\f1 \'cc\'d7\'d7\'b0\'cc\'e5\'d1\'e9\'bc\'db
-\f0 **
-\f1 \'a3\'ba
-\f0 **\'a5 490 / 
-\f1 \'cc\'d7
-\f0 **\
-        """)\
-\
-# ================= TAB 4: 
-\f1 \'b9\'fd\'b3\'cc\'bc\'e0\'bf\'d8\'d3\'eb\'bd\'e1\'b9\'fb\'c6\'c0\'b9\'c0
-\f0  =================\
-with tab4:\
-    st.subheader("
-\f2 \uc0\u55357 \u56520 
-\f0  1. 
-\f1 \'c5\'e0\'d1\'f8\'b9\'fd\'b3\'cc\'ca\'fd\'d7\'d6\'c2\'cf\'c9\'fa\'d3\'eb\'b6\'af\'cc\'ac\'c1\'f7\'bc\'d3\'bc\'e0\'bf\'d8
-\f0 ")\
-    \
-    c1, c2, c3 = st.columns(3)\
-    with c1:\
-        exp_sku = st.text_input("
-\f1 \'b9\'d8\'c1\'aa\'c5\'e4\'b7\'bd
-\f0  SKU", value="CUST-2026-5L")\
-    with c2:\
-        culture_vol_ml = st.number_input("
-\f1 \'b5\'b1\'c7\'b0\'c5\'e0\'d1\'f8\'d7\'dc\'cc\'e5\'bb\'fd
-\f0  (mL)", min_value=10, max_value=10000, value=200)\
-    with c3:\
-        current_day = st.selectbox("
-\f1 \'b5\'b1\'c7\'b0\'c5\'e0\'d1\'f8\'cc\'ec\'ca\'fd
-\f0 ", ["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6"], index=2)\
-\
-    st.markdown("**
-\f1 \'c2\'bc\'c8\'eb\'bd\'f1\'c8\'d5\'ca\'b5\'ca\'b1\'bc\'e0\'b2\'e2\'ca\'fd\'be\'dd\'a3\'a8\'d6\'a7\'b3\'d6\'d6\'b1\'bd\'d3\'d0\'de\'b8\'c4\'c0\'fa\'ca\'b7\'bc\'c7\'c2\'bc\'b9\'db\'b2\'ec\'c7\'fa\'cf\'df\'b1\'e4\'bb\'af\'a3\'a9\'a3\'ba
-\f0 **")\
-    default_log = pd.DataFrame(\{\
-        "
-\f1 \'c5\'e0\'d1\'f8\'cc\'ec\'ca\'fd
-\f0 ": ["Day 0", "Day 1", "Day 2", "Day 3"],\
-        "
-\f1 \'bb\'ee\'cf\'b8\'b0\'fb\'c3\'dc\'b6\'c8
-\f0  (\'d710^6/mL)": [0.5, 1.1, 2.4, 4.2],\
-        "
-\f1 \'cf\'b8\'b0\'fb\'bb\'ee\'c2\'ca
-\f0  (%)": [98.5, 97.8, 96.2, 94.5],\
-        "
-\f1 \'c5\'e0\'d1\'f8\'bb\'f9
-\f0 pH
-\f1 \'b9\'c0\'cb\'e3
-\f0 ": [7.35, 7.28, 7.18, 7.05]\
-    \})\
-    log_df = st.data_editor(default_log, num_rows="dynamic", use_container_width=True)\
-\
-    # 
-\f1 \'bd\'bb\'bb\'a5\'ca\'bd\'c9\'fa\'b3\'a4\'d3\'eb\'bb\'ee\'c2\'ca\'cb\'ab\'c7\'fa\'cf\'df\'cd\'bc
-\f0 \
-    chart_data = log_df.set_index("
-\f1 \'c5\'e0\'d1\'f8\'cc\'ec\'ca\'fd
-\f0 ")[["
-\f1 \'bb\'ee\'cf\'b8\'b0\'fb\'c3\'dc\'b6\'c8
-\f0  (\'d710^6/mL)", "
-\f1 \'cf\'b8\'b0\'fb\'bb\'ee\'c2\'ca
-\f0  (%)"]]\
-    st.line_chart(chart_data)\
-\
-    # AI 
-\f1 \'b6\'af\'cc\'ac\'c1\'f7\'bc\'d3\'b2\'b9\'c1\'cf\'bc\'c6\'cb\'e3\'d2\'fd\'c7\'e6
-\f0 \
-    latest_vcd = float(log_df["
-\f1 \'bb\'ee\'cf\'b8\'b0\'fb\'c3\'dc\'b6\'c8
-\f0  (\'d710^6/mL)"].iloc[-1])\
-    latest_via = float(log_df["
-\f1 \'cf\'b8\'b0\'fb\'bb\'ee\'c2\'ca
-\f0  (%)"].iloc[-1])\
-    \
-    if latest_via < 85.0:\
-        st.error(f"
-\f2 \uc0\u9888 \u65039 
-\f0  **AI 
-\f1 \'d2\'ec\'b3\'a3\'d4\'a4\'be\'af
-\f0 **
-\f1 \'a3\'ba\'b5\'b1\'c7\'b0\'bb\'ee\'c2\'ca\'d2\'d1\'bd\'b5\'d6\'c1
-\f0  **\{latest_via\}%**
-\f1 \'a3\'a8\'b5\'cd\'d3\'da
-\f0  85% 
-\f1 \'be\'af\'bd\'e4\'cf\'df\'a3\'a9\'a3\'ac\'b2\'bb\'bd\'a8\'d2\'e9\'bc\'cc\'d0\'f8\'b8\'df\'c5\'a8\'b6\'c8\'b2\'b9\'c1\'cf\'a3\'ac\'bd\'a8\'d2\'e9\'c1\'a2\'bc\'b4\'c0\'eb\'d0\'c4\'bb\'bb\'d2\'ba\'b2\'a2\'bc\'ec\'b2\'e9\'ca\'c7\'b7\'f1\'b4\'e6\'d4\'da\'d6\'a7\'d4\'ad\'cc\'e5\'bb\'f2\'bc\'f4\'c7\'d0\'c1\'a6\'b9\'fd\'b8\'df\'ce\'ca\'cc\'e2\'a3\'a1
-\f0 ")\
-    elif latest_vcd >= 3.0:\
-        feed_vol = round(culture_vol_ml * 0.04, 1) # 
-\f1 \'b0\'b4
-\f0 4%
-\f1 \'cc\'e5\'bb\'fd\'bc\'c6\'cb\'e3\'c1\'f7\'bc\'d3\'b2\'b9\'c1\'cf
-\f0 \
-        st.info(f"
-\f2 \uc0\u55357 \u56457 
-\f0  **AI 
-\f1 \'c1\'f7\'bc\'d3\'b2\'b9\'c1\'cf\'d6\'b8\'c1\'ee
-\f0 **
-\f1 \'a3\'ba\'bc\'ec\'b2\'e2\'b5\'bd\'cf\'b8\'b0\'fb\'d2\'d1\'bd\'f8\'c8\'eb\'b8\'df\'c3\'dc\'b6\'c8\'b6\'d4\'ca\'fd\'c9\'fa\'b3\'a4\'c6\'da\'a3\'a8\'c3\'dc\'b6\'c8
-\f0  **\{latest_vcd\}\'d710\uc0\u8310 /mL**
-\f1 \'a3\'ac\'bb\'ee\'c2\'ca
-\f0  **\{latest_via\}%**
-\f1 \'a3\'a9\'a3\'ac\'bb\'f9\'b4\'a1\'d3\'aa\'d1\'f8\'bc\'b4\'bd\'ab\'ba\'c4\'be\'a1\'a1\'a3\'bd\'a8\'d2\'e9\'c1\'a2\'bc\'b4\'c1\'f7\'bc\'d3
-\f0  **\{feed_vol\} mL
-\f1 \'a3\'a8
-\f0 4% 
-\f1 \'cc\'e5\'bb\'fd\'a3\'a9
-\f0 ** `AS-18 
-\f1 \'b8\'df\'c5\'a8\'cb\'f5\'b2\'b9\'c1\'cf\'c5\'e0\'d1\'f8\'bb\'f9
-\f0 `
-\f1 \'a3\'ac\'d4\'a4\'bc\'c6\'bf\'c9\'bd\'ab\'d7\'ee\'d6\'d5\'b2\'fa\'ce\'ef\'b2\'fa\'c1\'bf\'cc\'e1\'c9\'fd
-\f0  **45%~60%**
-\f1 \'a1\'a3
-\f0 ")\
-    else:\
-        st.success(f"
-\f2 \uc0\u9989 
-\f0  **AI 
-\f1 \'d7\'b4\'cc\'ac\'c6\'c0\'b9\'c0
-\f0 **
-\f1 \'a3\'ba\'b5\'b1\'c7\'b0\'cf\'b8\'b0\'fb\'b4\'a6\'d3\'da\'d4\'e7\'c6\'da\'ce\'c8\'b2\'bd\'d4\'f6\'d6\'b3\'bd\'d7\'b6\'ce\'a3\'a8\'c3\'dc\'b6\'c8
-\f0  **\{latest_vcd\}\'d710\uc0\u8310 /mL**
-\f1 \'a3\'ac\'bb\'ee\'c2\'ca
-\f0  **\{latest_via\}%**
-\f1 \'a3\'a9\'a3\'ac\'d3\'aa\'d1\'f8\'b3\'e4\'d7\'e3\'a3\'ac\'d4\'dd\'ce\'de\'d0\'e8\'b2\'b9\'c1\'cf\'a3\'ac\'bd\'a8\'d2\'e9
-\f0  24 
-\f1 \'d0\'a1\'ca\'b1\'ba\'f3\'b8\'b4\'b2\'e2\'a1\'a3
-\f0 ")\
-\
-    st.divider()\
-    st.subheader("
-\f2 \uc0\u55356 \u57263 
-\f0  2. 
-\f1 \'d6\'d5\'b5\'e3\'b1\'ed\'d0\'cd\'bd\'e1\'b9\'fb\'c6\'c0\'b9\'c0\'d3\'eb
-\f0  AI 2.0 
-\f1 \'c5\'e4\'b7\'bd\'b5\'fc\'b4\'fa
-\f0 ")\
-    \
-    eval_type = st.selectbox("
-\f1 \'d1\'a1\'d4\'f1\'d6\'d5\'b5\'e3\'bc\'ec\'b2\'e2\'c6\'c0\'b9\'c0\'c0\'e0\'d0\'cd\'a3\'ba
-\f0 ", [\
-        "
-\f1 \'cd\'e2\'c3\'da\'cc\'e5
-\f0  / 
-\f1 \'b9\'a4\'b3\'cc\'bb\'af\'c4\'d2\'c5\'dd
-\f0  (NTA 
-\f1 \'c1\'a3\'be\'b6\'c5\'a8\'b6\'c8
-\f0  + BCA 
-\f1 \'b4\'bf\'b6\'c8\'c6\'c0\'b9\'c0
-\f0 )",\
-        "
-\f1 \'d6\'d7\'c1\'f6\'c3\'e2\'d2\'df
-\f0  / CAR-T 
-\f1 \'cf\'b8\'b0\'fb
-\f0  (
-\f1 \'c1\'f7\'ca\'bd\'b1\'ed\'d0\'cd
-\f0  + 
-\f1 \'ba\'c4\'bd\'df\'c2\'ca\'c6\'c0\'b9\'c0
-\f0 )"\
-    ])\
-\
-    uploaded_img = st.file_uploader("
-\f1 \'c9\'cf\'b4\'ab\'cf\'d4\'ce\'a2\'be\'b5\'cf\'b8\'b0\'fb\'d7\'b4\'cc\'ac\'cd\'bc\'bb\'f2\'c1\'f7\'ca\'bd
-\f0 /NTA
-\f1 \'d4\'ad\'ca\'bc\'bd\'d8\'cd\'bc\'a3\'a8\'bf\'c9\'d1\'a1\'a3\'a9
-\f0 ", type=["png", "jpg", "jpeg"])\
-    if uploaded_img is not None:\
-        st.image(uploaded_img, caption="
-\f1 \'d2\'d1\'c9\'cf\'b4\'ab\'ca\'b5\'d1\'e9\'bc\'e0\'b2\'e2\'cd\'bc\'cf\'f1\'a3\'a8
-\f0 AI 
-\f1 \'ca\'d3\'be\'f5\'d6\'ca\'bf\'d8\'c1\'f4\'b5\'b5\'a3\'a9
-\f0 ", width=300)\
-\
-    if "
-\f1 \'cd\'e2\'c3\'da\'cc\'e5
-\f0 " in eval_type:\
-        e1, e2 = st.columns(2)\
-        with e1:\
-            nta_conc = st.number_input("NTA 
-\f1 \'ca\'b5\'b2\'e2\'bf\'c5\'c1\'a3\'c5\'a8\'b6\'c8
-\f0  (\'d710^10 particles/mL)", value=4.8, step=0.1)\
-        with e2:\
-            bca_prot = st.number_input("BCA 
-\f1 \'ca\'b5\'b2\'e2\'d7\'dc\'b5\'b0\'b0\'d7\'c5\'a8\'b6\'c8
-\f0  (\uc0\u956 g/mL)", value=120.0, step=5.0)\
-        \
-        purity_ratio = round((nta_conc * 1e10) / (bca_prot + 1e-5) / 1e8, 2)\
-        score = min(98, int(70 + purity_ratio * 5))\
-        \
-        m_a, m_b = st.columns(2)\
-        m_a.metric("
-\f1 \'cd\'e2\'c3\'da\'cc\'e5\'b4\'bf\'b6\'c8\'b1\'c8
-\f0  (\'d710^8 
-\f1 \'bf\'c5\'c1\'a3
-\f0 /\uc0\u956 g
-\f1 \'b5\'b0\'b0\'d7
-\f0 )", f"\{purity_ratio\}", "
-\f1 \'b8\'df\'d3\'da\'d0\'d0\'d2\'b5\'bb\'f9\'d7\'bc
-\f0  (2.5)")\
-        m_b.metric("AI 
-\f1 \'c5\'e4\'b7\'bd\'d7\'db\'ba\'cf\'d0\'a7\'c4\'dc\'c6\'c0\'b7\'d6
-\f0 ", f"\{score\} / 100 
-\f1 \'b7\'d6
-\f0 ", "
-\f1 \'d3\'c5\'d0\'e3
-\f0  (A
-\f1 \'bc\'b6
-\f0 )")\
-        \
-}
+st.set_page_config(page_title="AI 智配液 · 科研定制工作台", page_icon="🧪", layout="centered")
+
+st.title("🧪 AI 智配液 · 全生命周期科研工作台")
+st.caption("AI 配方设计 · 1L起订5日交付 · 过程动态流加监控 · 终点表型评估闭环")
+
+with st.sidebar:
+    st.header("⚙️ 系统设置")
+    api_key = st.text_input("大模型 API Key（留空则使用免Key演示模式）", type="password")
+    base_url = st.text_input("API Base URL", value="https://deepseek.com")
+    model_name = st.text_input("模型名称", value="deepseek-chat")
+    st.divider()
+    st.info("💡 **演示提示**：无需配置 API Key 也可完整体验四大模块（模板配液、文献提取、场景向导、过程监控与结果评估）。")
+
+def calculate_osm_and_price(base_type, volume_l, minus_list, glucose_mm, hepes_mm, extra_additives):
+    base_osm = 290 if "培养基" in base_type else 285
+    base_price_per_l = 320 if "培养基" in base_type else 150
+    
+    if "培养基" in base_type:
+        osm = base_osm + (glucose_mm - 25.0) * 1.0 + hepes_mm * 1.1
+    else:
+        osm = base_osm + hepes_mm * 1.1
+        
+    nacl_adjust_g = 0.0
+    if osm < 280:
+        diff = 295 - osm
+        nacl_adjust_g = round((diff / 34.2) * volume_l, 2)
+        osm = 295.0
+        
+    unit_price = base_price_per_l + len(minus_list) * 20 + len(extra_additives) * 45
+    if "0.1μm 除颗粒超滤(NTA专用)" in minus_list:
+        unit_price += 40
+    if volume_l < 5:
+        unit_price += 120
+    elif volume_l >= 10:
+        unit_price *= 0.85
+        
+    total_price = round(unit_price * volume_l, 0)
+    return round(osm, 1), nacl_adjust_g, round(unit_price, 0), total_price
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "🎛️ 模板微调配液", 
+    "📄 AI文献提取", 
+    "💡 AI场景推荐", 
+    "📊 过程监控与结果评估"
+])
+
+with tab1:
+    base_type = st.selectbox("1. 选择基础底液体系（支持培养基与缓冲液）", [
+        "DMEM 高糖基础培养基", "RPMI-1640 基础培养基", "HEK293 无血清维持培养基",
+        "PBS 磷酸盐缓冲液", "HBSS 平衡盐缓冲液", "HEPES 细胞分选/洗涤缓冲液"
+    ])
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        minus_options = ["去酚红", "无钙镁离子", "0.1μm 除颗粒超滤(NTA专用)", "无RNase/DNase", "缺L-精氨酸", "去血清"]
+        minus_list = st.multiselect("2. 减法选项（缺省/超纯质控）", minus_options, default=["去酚红"])
+    with col2:
+        extra_options = ["Puromycin (2μg/mL)", "IL-15 (20ng/mL)", "EDTA (2mM防结团)", "胶原酶IV+DNase I解离酶包", "BSA (1%保护剂)"]
+        extra_additives = st.multiselect("3. 加法选项（特定添加物）", extra_options)
+
+    glucose_mm = st.slider("调节葡萄糖浓度 (mM) [仅培养基生效]", 0.0, 30.0, 25.0, 0.5)
+    hepes_mm = st.slider("调节 HEPES 缓冲剂浓度 (mM)", 0.0, 50.0, 15.0, 1.0)
+    volume_l = st.number_input("订购总体积 (L) [1L起订]", min_value=1, max_value=100, value=5)
+
+    osm, nacl_g, unit_p, total_p = calculate_osm_and_price(
+        base_type, volume_l, minus_list, glucose_mm, hepes_mm, extra_additives
+    )
+
+    st.divider()
+    m1, m2, m3 = st.columns(3)
+    m1.metric("理论渗透压", f"{osm} mOsm/kg", "正常区间 (280-320)")
+    m2.metric("预估单价", f"¥ {unit_p} / L")
+    m3.metric("整单含税总价", f"¥ {total_p}")
+    
+    if nacl_g > 0:
+        st.info(f"💡 AI 理化平衡提示：检测到缺省后渗透压偏低，系统已自动补加 **{nacl_g} g** 医药级 NaCl 锁定渗透压至 295 mOsm/kg。")
+
+    if st.button("✅ 生成专属加密配方单与报价单", type="primary", use_container_width=True):
+        sku = f"CUST-2026-{volume_l}L"
+        st.success(f"已生成加密 SKU：`{sku}`，预计 5 个工作日内完成无菌灌装与 COA 质检！")
+        quote_text = f"# 科研定制配液报价单\n- **专属SKU**: {sku}\n- **基础底液**: {base_type}\n- **减法缺省**: {', '.join(minus_list) or '无'}\n- **加法添加**: {', '.join(extra_additives) or '无'}\n- **目标渗透压**: {osm} mOsm/kg\n- **订购总量**: {volume_l} L\n- **含税总价**: ¥ {total_p}\n"
+        st.download_button("📥 下载正式报价单 (.md)", data=quote_text, file_name=f"{sku}_报价单.md")
+
+with tab2:
+    st.markdown("上传顶刊文献 **PDF 文件** 或直接粘贴 **Methods 配方段落**，AI 自动结构化提取：")
+    uploaded_pdf = st.file_uploader("上传英文文献 PDF（可选）", type=["pdf"])
+    sample_text = "Cells were maintained in phenol red-free DMEM supplemented with 1.0 mM low glucose, 2 mM L-glutamine, 15 mM HEPES, 20 ng/mL recombinant human IL-15, and 2 μg/mL puromycin at pH 7.3."
+    
+    if uploaded_pdf is not None:
+        reader = PdfReader(uploaded_pdf)
+        extracted = "\n".join([page.extract_text() or "" for page in reader.pages[:3]])
+        lit_text = st.text_area("已提取 PDF 前3页文本（可裁剪保留配方段落）", value=extracted[:1500], height=150)
+    else:
+        lit_text = st.text_area("文献配方文本输入", value=sample_text, height=120)
+    
+    if st.button("🚀 AI 一键解析文献配方", use_container_width=True):
+        if not api_key:
+            st.info("当前处于【免 API Key 演示模式】，已为您模拟高精度解析结果：")
+            demo_items = [
+                {"组分名称": "Phenol Red-Free DMEM Base", "浓度": 1.0, "单位": "×", "类别": "无酚红基础液"},
+                {"组分名称": "D-Glucose (低糖定制)", "浓度": 1.0, "单位": "mM", "类别": "碳源/能量底物"},
+                {"组分名称": "L-Glutamine", "浓度": 2.0, "单位": "mM", "类别": "氨基酸"},
+                {"组分名称": "HEPES Buffer", "浓度": 15.0, "单位": "mM", "类别": "pH缓冲剂"},
+                {"组分名称": "Recombinant Human IL-15", "浓度": 20.0, "单位": "ng/mL", "类别": "黑盒浓缩因子包"},
+                {"组分名称": "Puromycin", "浓度": 2.0, "单位": "μg/mL", "类别": "筛选抗生素"}
+            ]
+            st.data_editor(pd.DataFrame(demo_items), num_rows="dynamic", use_container_width=True)
+            st.success("✅ 解析完成！支持直接在上方表格双击修改数值，确认后即可提交生产。")
+        else:
+            with st.spinner("正在调用大模型解析文献配方..."):
+                try:
+                    client = OpenAI(api_key=api_key, base_url=base_url)
+                    prompt = f"从以下文献文本提取培养基或缓冲液配方，严格输出JSON数组，字段为 component, concentration, unit, category：\n{lit_text}"
+                    resp = client.chat.completions.create(
+                        model=model_name,
+                        messages=[{"role": "user", "content": prompt}],
+                        response_format={"type": "json_object"}
+                    )
+                    raw = json.loads(resp.choices[0].message.content)
+                    items = raw if isinstance(raw, list) else list(raw.values())[0]
+                    st.data_editor(pd.DataFrame(items), num_rows="dynamic", use_container_width=True)
+                except Exception as e:
+                    st.error(f"API 调用失败：{e}")
+
+with tab3:
+    domain = st.radio("选择您的研究方向：", [
+        "外泌体与工程化囊泡 (EVs)",
+        "肿瘤免疫与细胞治疗 (CAR-T / NK / TIL)",
+        "多色流式与活细胞分选 (FACS)"
+    ])
+    
+    if domain == "外泌体与工程化囊泡 (EVs)":
+        st.info("🎯 **推荐黄金套装：无外泌体低凋亡收获方案**")
+        st.markdown("""
+        * **定制培养基**：`CS-01 无外泌体超低内毒素维持培养基`（添加重组胰岛素+抗氧化剂，48h饥饿活率 >92%，零牛源外泌体污染）
+        * **配套缓冲液**：`CS-03 NTA/TFF 专用 0.1μm 除颗粒超滤 PBS`（消除纳米粒度仪背景微粒干扰）
+        * **套装体验价**：**¥ 380 / 套**（含 500mL 培养基 + 1000mL 无颗粒缓冲液，立省 ¥50）
+        """)
+    elif domain == "肿瘤免疫与细胞治疗 (CAR-T / NK / TIL)":
+        st.info("🎯 **推荐黄金套装：抗耗竭记忆表型扩增方案**")
+        st.markdown("""
+        * **定制培养基**：`CS-02 低糖/半乳糖代谢重编程无血清培养基` + `100× IL-7/IL-15/IL-21 浓缩添加包`（抑制 PD-1 终末耗竭，富集 Tscm 记忆细胞）
+        * **配套缓冲液**：`CS-05 无内毒素低电导率免疫细胞电转液`
+        * **套装体验价**：**¥ 680 / 套**
+        """)
+    else:
+        st.info("🎯 **推荐黄金套装：实体瘤高活率单细胞解离与流式分选方案**")
+        st.markdown("""
+        * **配套缓冲液 1**：`CS-04 即用型小鼠实体瘤解离消化液`（优化比例胶原酶IV+DNase I，保护 CD4/CD8/CD11c 抗原不被酶切）
+        * **配套缓冲液 2**：`无叠氮化钠含 EDTA/HEPES 活细胞分选缓冲液`（防止粘连堵喷嘴）
+        * **套装体验价**：**¥ 490 / 套**
+        """)
+
+with tab4:
+    st.subheader("📈 1. 培养过程数字孪生与动态流加监控")
+    
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        exp_sku = st.text_input("关联配方 SKU", value="CUST-2026-5L")
+    with c2:
+        culture_vol_ml = st.number_input("当前培养总体积 (mL)", min_value=10, max_value=10000, value=200)
+    with c3:
+        current_day = st.selectbox("当前培养天数", ["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6"], index=2)
+
+    st.markdown("**录入今日实时监测数据（支持直接修改历史记录观察曲线变化）：**")
+    default_log = pd.DataFrame({
+        "培养天数": ["Day 0", "Day 1", "Day 2", "Day 3"],
+        "活细胞密度 (×10^6/mL)": [0.5, 1.1, 2.4, 4.2],
+        "细胞活率 (%)": [98.5, 97.8, 96.2, 94.5],
+        "培养基pH估算": [7.35, 7.28, 7.18, 7.05]
+    })
+    log_df = st.data_editor(default_log, num_rows="dynamic", use_container_width=True)
+
+    chart_data = log_df.set_index("培养天数")[["活细胞密度 (×10^6/mL)", "细胞活率 (%)"]]
+    st.line_chart(chart_data)
+
+    latest_vcd = float(log_df["活细胞密度 (×10^6/mL)"].iloc[-1])
+    latest_via = float(log_df["细胞活率 (%)"].iloc[-1])
+    
+    if latest_via < 85.0:
+        st.error(f"⚠️ **AI 异常预警**：当前活率已降至 **{latest_via}%**（低于 85% 警戒线），不建议继续高浓度补料，建议立即离心换液并检查是否存在支原体或剪切力过高问题！")
+    elif latest_vcd >= 3.0:
+        feed_vol = round(culture_vol_ml * 0.04, 1)
+        st.info(f"💉 **AI 流加补料指令**：检测到细胞已进入高密度对数生长期（密度 **{latest_vcd}×10⁶/mL**，活率 **{latest_via}%**），基础营养即将耗尽。建议立即流加 **{feed_vol} mL（4% 体积）** `AS-18 高浓缩补料培养基`，预计可将最终产物产量提升 **45%~60%**。")
+    else:
+        st.success(f"✅ **AI 状态评估**：当前细胞处于早期稳步增殖阶段（密度 **{latest_vcd}×10⁶/mL**，活率 **{latest_via}%**），营养充足，暂无需补料，建议 24 小时后复测。")
+
+    st.divider()
+    st.subheader("🎯 2. 终点表型结果评估与 AI 2.0 配方迭代")
+    
+    eval_type = st.selectbox("选择终点检测评估类型：", [
+        "外泌体 / 工程化囊泡 (NTA 粒径浓度 + BCA 纯度评估)",
+        "肿瘤免疫 / CAR-T 细胞 (流式表型 + 耗竭率评估)"
+    ])
+
+    uploaded_img = st.file_uploader("上传显微镜细胞状态图或流式/NTA原始截图（可选）", type=["png", "jpg", "jpeg"])
+    if uploaded_img is not None:
+        st.image(uploaded_img, caption="已上传实验监测图像（AI 视觉质控留档）", width=300)
+
+    if "外泌体" in eval_type:
+        e1, e2 = st.columns(2)
+        with e1:
+            nta_conc = st.number_input("NTA 实测颗粒浓度 (×10^10 particles/mL)", value=4.8, step=0.1)
+        with e2:
+            bca_prot = st.number_input("BCA 实测总蛋白浓度 (μg/mL)", value=120.0, step=5.0)
+        
+        purity_ratio = round((nta_conc * 1e10) / (bca_prot + 1e-5) / 1e8, 2)
+        score = min(98, int(70 + purity_ratio * 5))
+        
+        m_a, m_b = st.columns(2)
+        m_a.metric("外泌体纯度比 (×10^8 颗粒/μg蛋白)", f"{purity_ratio}", "高于行业基准 (2.5)")
+        m_b.metric("AI 配方综合效能评分", f"{score} / 100 分", "优秀 (A级)")
+        st.warning("🔄 **AI 2.0 迭代优化建议**：当前无外泌体配方纯度表现优异！若希望进一步将颗粒产量提升 30%，AI 建议在 **2.0 迭代版** 中将重组胰岛素浓度从 5 mg/L 微调至 **8 mg/L**，并增加 **0.5 mM 丙酮酸钠** 延缓无血清饥饿期凋亡。")
+    else:
+        f1, f2 = st.columns(2)
+        with f1:
+            tcm_pct = st.slider("流式检测：CD62L+ 记忆型 T 细胞占比 (%)", 0, 100, 62)
+        with f2:
+            pd1_pct = st.slider("流式检测：PD-1+ 耗竭标志物占比 (%)", 0, 100, 14)
+
